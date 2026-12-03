@@ -6,4 +6,5 @@
 - 运行 `python3 -m unittest discover -s tests -v`、`ruff check .`、`ruff format --check .`、`bash -n install.sh scripts/build-deb.sh packaging/preinst` 和 `shellcheck install.sh scripts/build-deb.sh packaging/preinst`。
 - 用 `python3 -m pad_companion --dry-run --duration 3` 做只读硬件诊断；实际注入测试必须先取得桌面用户明确同意。
 - 安装测试使用 `tests/test_install.py` 的隔离 HOME/DESTDIR，不运行 sudo，不修改真实系统配置。
-- GitHub Actions 只检查和打包，不部署、不发布 GitHub Release 或 PyPI；修改 CI 后以远程实际结果为准。
+- 用户已授权 Cloudflare R2 分发及 pad.wangp.org 下载站；main 只更新预览频道，版本标签发布稳定版，手动发布也必须通过全部检查。禁止 GitHub Release / PyPI，禁止输出或提交 token。实际部署和 DNS 变更仍需由负责凭据的主代理执行。
+- 下载站运行 `cd web && npm ci && npm test && npm run check`，发布逻辑由 unittest 覆盖；发布上传共用不可取消的串行锁，先写不可变对象、最后原子更新频道 manifest。PR 不允许接触发布 secrets。

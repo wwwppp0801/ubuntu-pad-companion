@@ -10,9 +10,9 @@
 
 支持 Python **3.11+** 的 Ubuntu，CI 在 Ubuntu **24.04 / 26.04** 验证 deb，最低 Python 3.11 与当前 3.14 验证 Python 逻辑。不支持默认 Python 3.10 的 Ubuntu 22.04。软件包为 `Architecture: all`，不内置 evdev 二进制。
 
-1. 打开 [Actions → 检查与构建](https://github.com/wwwppp0801/ubuntu-pad-companion/actions/workflows/ci.yml)，选择对应提交的**成功运行**。
-2. 下载底部 `ubuntu-pad-companion-deb-ubuntu-24.04` 或 `ubuntu-pad-companion-deb-ubuntu-26.04` artifact，解压 ZIP。下载 artifact 通常需要登录 GitHub。
-3. 在解压目录执行：
+1. 打开 **[pad.wangp.org 下载页](https://pad.wangp.org)**，优先选择稳定版；想试最新 main 可选择预览版。尚未发布的频道会明确显示为空。
+2. 下载 `.deb` 和 `SHA256SUMS` 到同一目录，运行 `sha256sum --ignore-missing -c SHA256SUMS` 校验完整性。页面同时展示每个文件的大小、SHA256 及版本 manifest。
+3. 在下载目录执行：
 
 ```bash
 sudo apt install ./ubuntu-pad-companion_*.deb
@@ -144,9 +144,73 @@ bash scripts/build-deb.sh
 python3 scripts/check-deb.py dist/*.deb
 ```
 
-CI 借鉴 clash-verge-rev 的检查组织方式，但只使用本项目所需的 Python/Linux 检查：push(main)、PR（文档路径过滤）及手动触发，最小 `contents: read`，并发取消旧运行，矩阵 `fail-fast: false`。执行 lint/格式、Shell 检查、单测、隔离安装/卸载、CLI 冒烟、wheel/sdist 构建及 twine 检查；deb 在两个 Ubuntu runner 构建、校验 Depends/文件布局、二次构建字节比较、真实 apt 安装与普通用户 dry-run、卸载检查，全部成功后才上传 artifact。CI 不做桌面注入、不自动发布 GitHub Release / PyPI，也没有部署或凭据需求。
+CI 借鉴 clash-verge-rev 的检查组织方式，运行 push(main / v* 标签)、PR（文档路径过滤）及手动检查，最小 `contents: read`、矩阵 `fail-fast: false`。执行 lint/格式、Shell 检查、单测、隔离安装/卸载、CLI 冒烟、wheel/sdist 及 twine 检查；deb 在两个 Ubuntu runner 构建、检查 Depends/目录权限、可复现比较、真实 apt 安装/普通用户 dry-run/卸载。下载 Worker 也执行无网络单测和打包 dry-run。
 
-deb 构建需要 `dpkg-deb`，默认固定时间戳保证同一源码/工具链可复现，可用 `SOURCE_DATE_EPOCH` 覆盖。架构无关的 Python 代码放 `/usr/lib/ubuntu-pad-companion`，入口 `/usr/bin`，规则和用户服务位于 `/usr/lib` 的标准位置；无 postinst 自动启动动作。wheel/sdist artifact 是面向 Python 开发者的分发包，桌面用户应选择 deb；仅下载附带的 `install.sh` 不能执行源码安装，它还需要完整源码（sdist 包含安装器及 packaging 文件）。
+全部检查 job 成功后，受信 main / v* 标签才进入 `cloudflare-publish` environment，重建唯一一套最终分发包并再次验证，再上传到 Cloudflare R2。PR（包括 fork PR）没有上传步骤或 secrets；手动运行非 main/版本标签也不发布。检查矩阵的中间包在 runner 销毁，不持久存储；最终 deb、wheel、sdist、SHA256SUMS 和 manifest **只保存在 R2**，不使用 GitHub artifact、GitHub Releases（包括空 Release）或 PyPI。CI 不做桌面注入。
+
+deb 构建需要 `dpkg-deb`，默认固定时间戳及 0755 目录权限保证同一源码/工具链不受宿主 umask 影响，可用 `SOURCE_DATE_EPOCH` 覆盖。架构无关的 Python 代码放 `/usr/lib/ubuntu-pad-companion`，入口 `/usr/bin`，规则和用户服务位于 `/usr/lib` 的标准位置；无 postinst 自动启动动作。wheel/sdist 是面向 Python 开发者的分发包，桌面用户应选择 deb；源码安装需要完整源码，sdist 包含安装器及 packaging 文件。
+
+## Cloudflare 下载站与发布运维
+
+独立 Worker **ubuntu-pad-companion-downloads** 绑定独立私有 R2 bucket **ubuntu-pad-companion**，不修改 clash 下载站、bucket 或 DNS。Worker 从 R2 只读流式返回文件，支持 GET/HEAD、Range、ETag，静态页面自带 CSP，无外部脚本或 CDN 依赖。页面只通过同源 API 读取频道 manifest，所以发布后不必重新部署页面：
+
+```text
+https://pad.wangp.org/api/stable.json      → channels/stable.json
+https://pad.wangp.org/api/preview.json     → channels/preview.json
+https://pad.wangp.org/downloads/...        → 对应 R2 对象
+
+releases/0.1.0/{*.deb,*.whl,*.tar.gz,SHA256SUMS,manifest.json}
+previews/<40位提交SHA>/{同上}
+```
+
+- main 成功构建 → `previews/<sha>/` → 更新预览指针。
+- `v0.1.0` 标签必须与 `pad_companion.__version__` 相同且不带预发布后缀 → `releases/0.1.0/` → 更新稳定指针。
+- `v0.2.0-rc.1` 这样的预发布标签只更新预览频道，不污染稳定版。
+- 先写完包、SHA256SUMS、版本 manifest，最后单对象 PUT 原子更新频道指针；缓存策略为频道 `no-store`、不可变版本一年缓存。
+- 相同版本/提交禁止不同内容覆盖；同内容重试不改不可变 manifest。旧运行不能回退更新的频道，较低稳定版本也不会覆盖较高稳定版本。
+- 发布 job 共用不可取消的 concurrency 锁，可信 push 不取消中途上传；PR 仍取消旧检查。锁只覆盖本仓库 CI，**不要并发手工调用发布脚本**。GitHub 同组排队可能合并待运行任务；每个已开始发布的构建都串行推进。
+- 每次主版本发布前先更新代码版本号并通过 main，再推匹配 tag；不要移动已有标签。main 同一提交的重跑如因上游构建工具变化产生不同文件会安全拒绝，应该使用新提交，而不是强行覆盖。
+
+### 一次性资源与 secrets（由管理员执行）
+
+本仓库不存储、不打印真实 token。现有 clash token 可经安全流程设置到目标仓库，但须先确认它有目标资源权限；建议之后拆分最小权限 token。
+
+GitHub environment `cloudflare-publish`：
+
+| 名称 | 类型 | 用途 |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Secret | R2 Object Read/Write；站点部署还需 Workers Scripts Edit / Workers Routes 或自定义域名及对应 Zone 权限 |
+| `CLOUDFLARE_ACCOUNT_ID` | Secret | 目标 Cloudflare Account，不在日志输出 |
+| `R2_BUCKET` | Repository variable，可省略 | 默认 `ubuntu-pad-companion`，如更改须同步 wrangler.jsonc 绑定 |
+
+environment 可限制只允许 main 和匹配版本 tag，并启用审批（自动更新是否需审批由管理员决定）。不要用 pull_request_target 或把 secrets 暴露给 PR。R2 bucket 保持私有，无需公开 r2.dev；下载只经过 Worker，后者不包含 API token。
+
+推荐首次在 GitHub 手动运行「部署下载站」，勾选 `bootstrap`。该任务用 API 验证 bucket：只有明确 NoSuchBucket 才允许创建，权限失败或未知 404 均停止；随后重新确认资源存在再部署。普通站点部署只验证既有 bucket，不自行创建。API / Wrangler 失败仅打印 HTTP 状态或退出码，不转发原始响应和账号值；这会牺牲部分诊断细节，避免凭据意外进入日志。
+
+在授权的管理员终端安全注入上述环境变量（不要将 token 写命令历史/文件），然后：
+
+```bash
+cd web
+npm ci
+WRANGLER_SEND_METRICS=false npx wrangler r2 bucket create ubuntu-pad-companion
+npm test
+npm run check                 # 仅 dry-run，不需要凭据
+npm run deploy                # 实际部署并绑定 pad.wangp.org；确认该域名空闲后再执行
+```
+
+`web/wrangler.jsonc` 管理 Worker、R2 绑定和 `pad.wangp.org` 自定义域名。首次部署、资源创建与 DNS 须管理员确认；正常后 `.github/workflows/site.yml` 在 main 的 web 变动或手动触发时先检查后部署。构建工作流不会重部署站点，发布只更新 R2。
+
+检查与发布脚本：
+
+```bash
+python3 -m unittest discover -s tests -v
+(cd web && npm ci && npm test && npm run check)
+# 预演，不访问 R2、不需要 token；dist 必须有三种最终包
+python3 scripts/publish.py --version 0.1.0 --sha <40位SHA> \
+  --ref refs/heads/main --run-number 1 --run-id 123 --dry-run
+```
+
+实际发布由 CI 完成，不建议本地上传未经矩阵检查的包。故障恢复：保持已成功频道不变，先修复并重跑失败 CI；若版本前缀已存在而内容冲突，使用新版本/提交。不要删频道后再发布，不要覆盖旧包。SHA256 是完整性校验，不等于独立的代码签名。预览对象默认保留，需要生命周期清理时只清理不再被频道引用的旧前缀，不给当前版本设置盲目到期策略。
 
 ### 实测与尚未验证
 
@@ -158,8 +222,9 @@ deb 构建需要 `dpkg-deb`，默认固定时间戳保证同一源码/工具链�
 pad_companion/   配置、纯逻辑引擎、Linux 设备适配、CLI
 tests/          unittest 单测和隔离安装测试
 packaging/      udev、模块、systemd 用户服务、deb 入口及冲突检查
-scripts/        deb 构建与内容校验
-.github/        检查与构建工作流（无自动发布）
+scripts/        deb 构建/校验与 R2 发布脚本
+web/            pad.wangp.org 下载页、只读 R2 Worker 及测试
+.github/        检查、R2 发布与 Cloudflare 站点部署工作流
 ```
 
 MIT License，Copyright © 2026 wwwppp0801。

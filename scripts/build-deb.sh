@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 022
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 version=$(PYTHONPATH="$root" python3 -c 'from pad_companion import __version__; print(__version__)')
@@ -9,9 +10,10 @@ epoch=${SOURCE_DATE_EPOCH:-1796256000}
 [[ $epoch =~ ^[0-9]+$ ]] || { printf '%s\n' 'SOURCE_DATE_EPOCH 必须是非负整数' >&2; exit 2; }
 command -v dpkg-deb >/dev/null || { printf '%s\n' '需要 dpkg-deb（Ubuntu 的 dpkg 包）' >&2; exit 2; }
 stage=$(mktemp -d)
+chmod 0755 "$stage"
 trap 'rm -rf -- "$stage"' EXIT
 
-install -d "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/lib/ubuntu-pad-companion" \
+install -d -m 755 "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/lib/ubuntu-pad-companion" \
     "$stage/usr/lib/systemd/user" "$stage/usr/lib/udev/rules.d" \
     "$stage/usr/lib/modules-load.d" "$stage/usr/share/doc/ubuntu-pad-companion" "$output"
 cp -R "$root/pad_companion" "$stage/usr/lib/ubuntu-pad-companion/"

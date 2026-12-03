@@ -8,3 +8,7 @@ dist/
 .coverage
 .pytest_cache/
 .ruff_cache/
+.worktrees/
+web/node_modules/
+web/.wrangler/
+.env*

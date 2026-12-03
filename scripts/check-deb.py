@@ -41,6 +41,8 @@ def main():
             raise SystemExit(f"deb 缺少文件：{name}")
     if any("__pycache__" in name or name.startswith("home/") for name in entries):
         raise SystemExit("deb 混入运行时缓存或用户目录")
+    if any(item.isdir() and item.mode != 0o755 for item in entries.values()):
+        raise SystemExit("deb 目录权限必须固定为 0755（包括 tar 根目录）")
     if entries["usr/bin/ubuntu-pad-companion"].mode & 0o111 != 0o111:
         raise SystemExit("deb 入口缺少执行权限")
     print("deb 元数据、依赖和文件布局检查通过")
