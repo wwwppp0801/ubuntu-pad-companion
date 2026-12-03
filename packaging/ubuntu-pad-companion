@@ -1,0 +1,8 @@
+#!/usr/bin/python3
+# ubuntu-pad-companion 管理
+import sys
+
+sys.path.insert(0, "/usr/lib/ubuntu-pad-companion")
+from pad_companion.cli import main
+
+raise SystemExit(main())

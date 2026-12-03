@@ -1,0 +1,5 @@
+# ubuntu-pad-companion 管理：只授予活动本地会话用户设备访问权限，不加入 input 组。
+# uaccess 必须在 systemd 的 73-seat-late.rules 之前设置。
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_JOYSTICK}=="1", ENV{ID_INPUT_KEYBOARD}!="1", ENV{ID_INPUT_KEY}!="1", TAG+="uaccess"
+# uinput 只能按整个节点授权；持有权限者可以创建任意虚拟键鼠，详见 README。
+SUBSYSTEM=="misc", KERNEL=="uinput", OPTIONS+="static_node=uinput", TAG+="uaccess"

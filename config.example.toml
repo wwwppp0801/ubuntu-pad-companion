@@ -1,0 +1,37 @@
+# 默认安全暂停，按 Back + Start（BTN_SELECT + BTN_START）恢复/再次暂停。
+[general]
+start_paused = true
+tick_hz = 120
+toggle = ["BTN_SELECT", "BTN_START"]
+
+[pointer]
+deadzone = 0.15
+smoothing_ms = 35
+pointer_speed = 1100
+acceleration = 1.7
+
+[scroll]
+speed = 10
+
+# 不同手柄可能使用其他 ABS 轴；用 --list-devices 查看。
+[axes]
+left_x = "ABS_X"
+left_y = "ABS_Y"
+right_x = "ABS_RX"
+right_y = "ABS_RY"
+
+# 输出可以为一个键，或用 + 连接的组合键。空字符串禁用默认映射。
+# 输出按住时保持按下，松开时释放；键盘长按重复由桌面处理。
+[buttons]
+BTN_SOUTH = "BTN_LEFT"
+BTN_EAST = "BTN_RIGHT"
+BTN_WEST = "KEY_ENTER"
+BTN_NORTH = "KEY_ESC"
+BTN_TL = "KEY_LEFTCTRL+KEY_PAGEUP"
+BTN_TR = "KEY_LEFTCTRL+KEY_PAGEDOWN"
+BTN_THUMBL = "BTN_MIDDLE"
+BTN_THUMBR = "KEY_SPACE"
+HAT_LEFT = "KEY_LEFT"
+HAT_RIGHT = "KEY_RIGHT"
+HAT_UP = "KEY_UP"
+HAT_DOWN = "KEY_DOWN"

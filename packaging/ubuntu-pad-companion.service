@@ -1,0 +1,20 @@
+# ubuntu-pad-companion 管理
+[Unit]
+Description=Ubuntu 手柄桌面伴侣（默认暂停）
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ubuntu-pad-companion
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=5
+UMask=0077
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ubuntu-pad-companion"
+version = "0.1.0"
+description = "面向 Ubuntu Wayland/X11 的手柄鼠标与键盘伴侣"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "wwwppp0801"}]
+dependencies = ["evdev>=1.6"]
+classifiers = [
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Desktop Environment",
+]
+
+[project.scripts]
+ubuntu-pad-companion = "pad_companion.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pad_companion*"]
