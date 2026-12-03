@@ -15,7 +15,8 @@ trap 'rm -rf -- "$stage"' EXIT
 
 install -d -m 755 "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/lib/ubuntu-pad-companion" \
     "$stage/usr/lib/systemd/user" "$stage/usr/lib/udev/rules.d" \
-    "$stage/usr/lib/modules-load.d" "$stage/usr/share/doc/ubuntu-pad-companion" "$output"
+    "$stage/usr/lib/modules-load.d" "$stage/usr/share/doc/ubuntu-pad-companion" \
+    "$stage/usr/share/applications" "$stage/usr/share/icons/hicolor/scalable/apps" "$output"
 cp -R "$root/pad_companion" "$stage/usr/lib/ubuntu-pad-companion/"
 # 不把本机解释器生成的缓存打进架构无关的包。
 python3 -c 'import pathlib,shutil,sys; [shutil.rmtree(p) for p in pathlib.Path(sys.argv[1]).rglob("__pycache__")]' "$stage"
@@ -27,6 +28,8 @@ install -m 644 "$root/config.example.toml" "$stage/usr/share/doc/ubuntu-pad-comp
 install -m 644 "$root/README.md" "$stage/usr/share/doc/ubuntu-pad-companion/"
 install -m 644 "$root/LICENSE" "$stage/usr/share/doc/ubuntu-pad-companion/copyright"
 install -m 755 "$root/packaging/preinst" "$stage/DEBIAN/preinst"
+install -m 644 "$root/packaging/org.wwwppp0801.UbuntuPadCompanion.desktop" "$stage/usr/share/applications/"
+install -m 644 "$root/packaging/org.wwwppp0801.UbuntuPadCompanion.svg" "$stage/usr/share/icons/hicolor/scalable/apps/"
 cat > "$stage/DEBIAN/control" <<EOF
 Package: ubuntu-pad-companion
 Version: $version

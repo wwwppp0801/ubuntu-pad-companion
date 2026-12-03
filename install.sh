@@ -83,12 +83,16 @@ bin_dir="$HOME/.local/bin"
 service_dir=${XDG_CONFIG_HOME:-"$HOME/.config"}/systemd/user
 launcher="$bin_dir/ubuntu-pad-companion"
 service="$service_dir/ubuntu-pad-companion.service"
-for path in "$data_dir" "$config_dir" "$bin_dir" "$service_dir"; do safe_path "$path"; done
+applications_dir=${XDG_DATA_HOME:-"$HOME/.local/share"}/applications
+icons_dir=${XDG_DATA_HOME:-"$HOME/.local/share"}/icons/hicolor/scalable/apps
+desktop="$applications_dir/org.wwwppp0801.UbuntuPadCompanion.desktop"
+icon="$icons_dir/org.wwwppp0801.UbuntuPadCompanion.svg"
+for path in "$data_dir" "$config_dir" "$bin_dir" "$service_dir" "$applications_dir" "$icons_dir"; do safe_path "$path"; done
 [[ ! -L $data_dir ]] || fail "拒绝操作符号链接目录：$data_dir"
 if [[ -d $data_dir && ! -f $data_dir/.ubuntu-pad-companion-owned ]]; then
     fail "拒绝覆盖未知应用目录：$data_dir"
 fi
-for path in "$launcher" "$service"; do
+for path in "$launcher" "$service" "$desktop" "$icon"; do
     if [[ -e $path || -L $path ]]; then
         [[ ! -L $path ]] || fail "拒绝覆盖符号链接：$path"
         if ! /usr/bin/python3 -c 'import pathlib,sys; sys.exit("# ubuntu-pad-companion 管理" not in pathlib.Path(sys.argv[1]).read_text())' "$path"; then
@@ -110,17 +114,18 @@ if (( uninstall )); then
             fi
         fi
     fi
-    run rm -f -- "$launcher" "$service"
+    run rm -f -- "$launcher" "$service" "$desktop" "$icon"
     run rm -rf -- "$data_dir"
     printf '%s\n' '保留用户配置目录；运行中的手动实例请自行停止。'
 else
     if (( ! dry_run )); then
         /usr/bin/python3 -c 'import evdev; import tomllib' || fail '请先安装 python3-evdev；Ubuntu 的系统 Python 必须 >= 3.11'
     fi
-    run install -d -m 755 -- "$data_dir" "$config_dir" "$bin_dir" "$service_dir"
+    run install -d -m 755 -- "$data_dir" "$config_dir" "$bin_dir" "$service_dir" "$applications_dir" "$icons_dir"
     run cp -R -- "$source_dir/pad_companion" "$data_dir/"
     run install -m 644 -- "$source_dir/LICENSE" "$data_dir/LICENSE"
     run install -m 644 -- "$source_dir/config.example.toml" "$config_dir/config.example.toml"
+    run install -m 644 -- "$source_dir/packaging/org.wwwppp0801.UbuntuPadCompanion.svg" "$icon"
     if (( ! dry_run )); then
         printf '%s\n' '# ubuntu-pad-companion 管理' > "$data_dir/.ubuntu-pad-companion-owned"
         {
@@ -129,6 +134,11 @@ else
             printf '%s\n' 'from pad_companion.cli import main' 'raise SystemExit(main())'
         } > "$launcher"
         chmod 755 "$launcher"
+        # Desktop Entry 规范要求引号内的 $ / 反引号经两层反斜线转义，不让 shell 展开。
+        # shellcheck disable=SC2016
+        /usr/bin/python3 -c 'import pathlib,sys; source=pathlib.Path(sys.argv[1]).read_text(); executable=sys.argv[2].replace("$", r"\\$").replace("`", r"\\`"); source=source.replace("Exec=/usr/bin/ubuntu-pad-companion --desktop-launch", "Exec=\""+executable+"\" --desktop-launch"); pathlib.Path(sys.argv[3]).write_text(source)' \
+            "$source_dir/packaging/org.wwwppp0801.UbuntuPadCompanion.desktop" "$launcher" "$desktop"
+        chmod 644 "$desktop"
         cat > "$service" <<EOF
 # ubuntu-pad-companion 管理
 [Unit]

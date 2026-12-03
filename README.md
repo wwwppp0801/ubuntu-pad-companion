@@ -32,6 +32,26 @@ journalctl --user -u ubuntu-pad-companion.service -f
 
 首次使用先观察 dry-run 日志，确认设备及映射，再运行真实模式。服务初始暂停；暂停时不移动鼠标，也不输出按键。
 
+### 应用菜单与桌面启动器
+
+deb 安装应用菜单入口和项目 SVG 图标，名称为「Ubuntu 手柄桌面伴侣」。点击会打开终端，展示默认暂停、Back + Start 和 Ctrl+C 退出说明；没有后台服务时前台运行，结束或错误后等待 Enter，不会一闪而过。若用户服务已 active，仅显示状态及日志/停止命令，不启动第二个实例；关闭状态窗口不会停止后台。`active` 不代表已恢复，实际暂停状态以运行日志为准。也可手动执行 `ubuntu-pad-companion --desktop-launch`。
+
+源码 `bash install.sh --no-systemctl` 同样安装用户应用菜单和图标，不修改系统权限，也不启用服务；菜单入口使用实际安装路径，支持带空格的 HOME。之后可按需 `systemctl --user daemon-reload`、`systemctl --user enable --now ubuntu-pad-companion.service`。
+
+如需桌面上也有图标，**以桌面用户手动执行**，不需要 sudo，安装包维护脚本不会写用户 HOME：
+
+```bash
+desktop_dir=$(xdg-user-dir DESKTOP)
+# deb 安装使用系统入口；源码安装则选用户入口
+entry=/usr/share/applications/org.wwwppp0801.UbuntuPadCompanion.desktop
+user_entry="${XDG_DATA_HOME:-$HOME/.local/share}/applications/org.wwwppp0801.UbuntuPadCompanion.desktop"
+if [ -f "$user_entry" ]; then entry=$user_entry; fi
+install -m 755 "$entry" "$desktop_dir/org.wwwppp0801.UbuntuPadCompanion.desktop"
+gio set "$desktop_dir/org.wwwppp0801.UbuntuPadCompanion.desktop" metadata::trusted true
+```
+
+桌面目录由 `xdg-user-dir DESKTOP` 查询（中文系统可能为 `~/桌面`），不要硬编码 `~/Desktop`。若 `gio` 提示不支持信任元数据，可在 GNOME 桌面右键选择「允许启动」；没有桌面图标扩展的环境请从应用菜单启动。卸载只清理安装器拥有的菜单入口和图标；手工复制的桌面快捷方式请自行删除，避免留下失效入口。
+
 ## 默认操作
 
 | 手柄操作 | 桌面动作 |
@@ -153,6 +173,8 @@ deb 构建需要 `dpkg-deb`，默认固定时间戳及 0755 目录权限保证�
 ## Cloudflare 下载站与发布运维
 
 独立 Worker **ubuntu-pad-companion-downloads** 绑定独立私有 R2 bucket **ubuntu-pad-companion**，不修改 clash 下载站、bucket 或 DNS。Worker 从 R2 只读流式返回文件，支持 GET/HEAD、Range、ETag，静态页面自带 CSP，无外部脚本或 CDN 依赖。页面只通过同源 API 读取频道 manifest，所以发布后不必重新部署页面：
+
+HTTP 约定：频道 API 的 GET/HEAD 始终全量 `200`、`no-store`，忽略 Range 和 If-None-Match；不可变下载支持 If-None-Match（含弱标签/列表/星号）返回 304。只有下载 GET 的有效单段字节 Range 返回 206；后缀和开放终点可用，终点超界裁剪，多段/格式错误/起点越界返回 416 与 `Content-Range: bytes */大小`。HEAD 忽略 Range，返回全量大小；If-Range 仅强 ETag 匹配时使用范围，否则返回全量 200（不支持日期验证）。R2 全量响应即使携带 range 元数据，也不据此生成 206。
 
 ```text
 https://pad.wangp.org/api/stable.json      → channels/stable.json

@@ -7,7 +7,14 @@ function env(object = null) {
   return {
     keys,
     DOWNLOADS: {
-      async get(key, options) { keys.push([key, options]); return object; },
+      async get(key, options) {
+        keys.push([key, options]);
+        if (options?.range && object) {
+          const { offset, length } = options.range;
+          return { ...object, body: object.body.slice(offset, offset + length), range: options.range };
+        }
+        return object;
+      },
       async head(key) { keys.push([key]); return object; },
     },
     ASSETS: { async fetch() { return new Response("page"); } },
@@ -57,16 +64,91 @@ test("静态页面拥有 CSP 等安全头", async () => {
 
 test("Range 下载和条件请求", async () => {
   const url = "https://pad.wangp.org/downloads/releases/0.1.0/test.deb";
-  const value = object("package", { offset: 1, length: 3 });
-  value.body = "ack";
+  const value = object("package", { offset: 0, length: 7 });
   const binding = env(value);
   const partial = await worker.fetch(new Request(url, { headers: { Range: "bytes=1-3" } }), binding);
   assert.equal(partial.status, 206);
   assert.equal(partial.headers.get("content-range"), "bytes 1-3/7");
   assert.equal(await partial.text(), "ack");
+  assert.deepEqual(binding.keys[1][1], { range: { offset: 1, length: 3 } });
   delete value.body;
   const cached = await worker.fetch(new Request(url, { headers: { "If-None-Match": '"hash"' } }), binding);
   assert.equal(cached.status, 304);
+});
+
+test("真实 R2 全量 range 字段不能把普通 GET 或频道条件请求变成 206", async () => {
+  for (const path of ["/api/preview.json", "/downloads/releases/0.1.0/manifest.json"]) {
+    for (const headers of [{}, { "If-None-Match": '"different"' }]) {
+      const response = await worker.fetch(new Request(`https://pad.wangp.org${path}`, { headers }), env(object("payload", { offset: 0, length: 7 })));
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("content-range"), null);
+      assert.equal(response.headers.get("content-length"), "7");
+      assert.equal(await response.text(), "payload");
+    }
+  }
+  for (const method of ["GET", "HEAD"]) {
+    const binding = env(object("payload", { offset: 0, length: 7 }));
+    const response = await worker.fetch(new Request("https://pad.wangp.org/api/preview.json", {
+      method, headers: { "If-None-Match": '"hash"', Range: "bytes=1-2" },
+    }), binding);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("content-range"), null);
+    assert.equal(binding.keys.length, 1);
+    assert.equal(binding.keys[0][1], undefined);
+  }
+});
+
+test("范围语义：后缀、开放终点和超长终点裁剪", async () => {
+  const url = "https://pad.wangp.org/downloads/releases/0.1.0/test.deb";
+  for (const [range, contentRange, body] of [
+    ["bytes=-3", "bytes 4-6/7", "age"],
+    ["bytes=4-", "bytes 4-6/7", "age"],
+    ["bytes=4-999", "bytes 4-6/7", "age"],
+    ["bytes=-999", "bytes 0-6/7", "package"],
+  ]) {
+    const response = await worker.fetch(new Request(url, { headers: { Range: range } }), env(object("package", { offset: 0, length: 7 })));
+    assert.equal(response.status, 206);
+    assert.equal(response.headers.get("content-range"), contentRange);
+    assert.equal(await response.text(), body);
+  }
+});
+
+test("无效、反向、多段和越界 Range 明确返回 416，不读取对象体", async () => {
+  const url = "https://pad.wangp.org/downloads/releases/0.1.0/test.deb";
+  for (const range of ["bytes=7-", "bytes=100-200", "bytes=4-2", "bytes=-0", "bytes=-", "bytes=0-1,3-4", "items=1-2", "bytes=9007199254740992-"]) {
+    const binding = env(object("package"));
+    const response = await worker.fetch(new Request(url, { headers: { Range: range } }), binding);
+    assert.equal(response.status, 416, range);
+    assert.equal(response.headers.get("content-range"), "bytes */7");
+    assert.equal(binding.keys.length, 1);
+  }
+});
+
+test("HEAD 忽略 Range；下载条件 GET/HEAD 支持弱 ETag、列表和星号", async () => {
+  const url = "https://pad.wangp.org/downloads/releases/0.1.0/test.deb";
+  const head = await worker.fetch(new Request(url, { method: "HEAD", headers: { Range: "bytes=900-" } }), env(object("package")));
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get("content-length"), "7");
+  assert.equal(head.headers.get("content-range"), null);
+  for (const method of ["GET", "HEAD"]) {
+    for (const etag of ['W/"hash"', '"other", "hash"', "*"]) {
+      const binding = env(object("package"));
+      const response = await worker.fetch(new Request(url, { method, headers: { "If-None-Match": etag, Range: "bytes=900-" } }), binding);
+      assert.equal(response.status, 304);
+      assert.equal(await response.text(), "");
+      assert.equal(binding.keys.length, 1);
+    }
+  }
+});
+
+test("If-Range 仅强 ETag 匹配时应用 Range，不匹配返回全量 200", async () => {
+  const url = "https://pad.wangp.org/downloads/releases/0.1.0/test.deb";
+  for (const etag of ['"other"', 'W/"hash"', "Wed, 01 Jan 2025 00:00:00 GMT"]) {
+    const response = await worker.fetch(new Request(url, { headers: { Range: "bytes=1-2", "If-Range": etag } }), env(object("package", { offset: 0, length: 7 })));
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "package");
+  }
 });
 
 test("R2 故障不泄露内部错误", async () => {

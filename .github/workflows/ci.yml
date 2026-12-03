@@ -43,13 +43,14 @@ jobs:
           python -m pip install -r requirements-dev.txt
           python -m pip install -e .
           sudo apt-get update
-          sudo apt-get install -y python3-evdev shellcheck
+          sudo apt-get install -y python3-evdev shellcheck desktop-file-utils
       - name: 静态检查与无设备测试
         run: |
           ruff check .
           ruff format --check .
           bash -n install.sh scripts/build-deb.sh packaging/preinst
           shellcheck install.sh scripts/build-deb.sh packaging/preinst
+          desktop-file-validate packaging/org.wwwppp0801.UbuntuPadCompanion.desktop
           python -m unittest discover -s tests -v
           python -m pad_companion --help
           python -m pad_companion --list-devices
@@ -101,6 +102,8 @@ jobs:
           test ! -e /usr/lib/ubuntu-pad-companion/pad_companion/cli.py
           test ! -e /usr/lib/udev/rules.d/70-ubuntu-pad-companion.rules
           test ! -e /usr/lib/systemd/user/ubuntu-pad-companion.service
+          test ! -e /usr/share/applications/org.wwwppp0801.UbuntuPadCompanion.desktop
+          test ! -e /usr/share/icons/hicolor/scalable/apps/org.wwwppp0801.UbuntuPadCompanion.svg
   web:
     name: 下载站检查
     runs-on: ubuntu-24.04

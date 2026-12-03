@@ -51,11 +51,24 @@ def parser():
         help="运行指定秒数后安全退出，便于只读诊断",
     )
     result.add_argument("--verbose", action="store_true", help="启用调试日志")
+    result.add_argument(
+        "--desktop-launch",
+        action="store_true",
+        help="桌面终端入口：显示后台状态或前台运行，结束后等待确认",
+    )
     return result
 
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    if args.desktop_launch:
+        from .desktop import launch
+
+        return launch(lambda: execute(args))
+    return execute(args)
+
+
+def execute(args):
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",

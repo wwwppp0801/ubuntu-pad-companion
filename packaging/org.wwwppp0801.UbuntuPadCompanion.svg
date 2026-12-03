@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- # ubuntu-pad-companion 管理 -->
+  <rect width="128" height="128" rx="28" fill="#152333"/>
+  <path d="M39 37h50c12 0 19 10 22 26l6 28c2 11-9 17-17 9L84 85H44l-16 15c-8 8-19 2-17-9l6-28c3-16 10-26 22-26Z" fill="#91e5c3"/>
+  <path d="M33 52v25m-12-12h25" stroke="#152333" stroke-width="8" stroke-linecap="round"/>
+  <g fill="#152333"><circle cx="91" cy="54" r="5"/><circle cx="102" cy="65" r="5"/><circle cx="80" cy="65" r="5"/><circle cx="91" cy="76" r="5"/></g>
+  <path d="m58 55 18 15-10 2-4 10Z" fill="#152333"/>
+</svg>

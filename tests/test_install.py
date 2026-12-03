@@ -70,6 +70,18 @@ class InstallTests(unittest.TestCase):
         config.write_text("[general]\nstart_paused=true\n")
         self.run_install("--no-systemctl")
         launcher = self.home / ".local/bin/ubuntu-pad-companion"
+        desktop = (
+            self.home / "data/applications/org.wwwppp0801.UbuntuPadCompanion.desktop"
+        )
+        icon = (
+            self.home
+            / "data/icons/hicolor/scalable/apps/org.wwwppp0801.UbuntuPadCompanion.svg"
+        )
+        self.assertTrue(icon.is_file())
+        text = desktop.read_text()
+        self.assertIn(f'Exec="{launcher}" --desktop-launch', text)
+        self.assertIn("Terminal=true", text)
+        self.assertNotIn("Exec=/usr/bin/", text)
         result = subprocess.run(
             [str(launcher), "--help"],
             env=self.env,
@@ -83,6 +95,8 @@ class InstallTests(unittest.TestCase):
         self.run_install("--uninstall", "--no-systemctl")
         self.assertTrue(config.exists())
         self.assertFalse(launcher.exists())
+        self.assertFalse(desktop.exists())
+        self.assertFalse(icon.exists())
         self.assertFalse((self.home / "data/ubuntu-pad-companion").exists())
 
     def test_refuses_unknown_app_directory(self):
@@ -91,6 +105,15 @@ class InstallTests(unittest.TestCase):
         (directory / "keep").write_text("keep")
         self.run_install("--no-systemctl", success=False)
         self.assertEqual((directory / "keep").read_text(), "keep")
+
+    def test_refuses_unowned_desktop_entry(self):
+        entry = (
+            self.home / "data/applications/org.wwwppp0801.UbuntuPadCompanion.desktop"
+        )
+        entry.parent.mkdir(parents=True)
+        entry.write_text("[Desktop Entry]\nName=其他应用\n")
+        self.run_install("--no-systemctl", success=False)
+        self.assertIn("其他应用", entry.read_text())
 
 
 if __name__ == "__main__":
