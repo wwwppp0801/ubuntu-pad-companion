@@ -23,6 +23,8 @@ class Application(Adw.Application):
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.busy = False
         self.exit_pending = False
+        self.operations = []
+        self.active_operation = None
         self.quitting = False
         self.tray = None
         self.tray_available = False
@@ -234,27 +236,45 @@ class Application(Adw.Application):
             }
 
     def submit(self, operation, value=None):
-        if self.busy:
+        if self.quitting or self.exit_pending:
+            return
+        if operation == "status":
+            if self.busy or self.operations:
+                return
+        else:
             if operation == "quit":
                 self.exit_pending = True
-            if operation != "status":
-                self.status.set_label("正在处理上一个操作，请稍后重试")
+                self.operations.clear()
+            elif operation == "speed":
+                # 未执行的灵敏度选择只保留最新值，已经执行的操作不打断。
+                self.operations = [
+                    (op, arg) for op, arg in self.operations if op != "speed"
+                ]
+            self.operations.append((operation, value))
+            self.dispatch_next()
             return
+        self.start_operation(operation, value)
+
+    def dispatch_next(self):
+        if not self.busy and not self.quitting and self.operations:
+            self.start_operation(*self.operations.pop(0))
+
+    def start_operation(self, operation, value):
         self.busy = True
+        self.active_operation = operation
         self.pool.submit(self.work, operation, value).add_done_callback(
             lambda future: GLib.idle_add(self.finished, future)
         )
 
     def finished(self, future):
         self.busy = False
-        if self.exit_pending:
-            self.exit_pending = False
-            self.submit("quit")
-            return False
+        operation = self.active_operation
+        self.active_operation = None
         try:
             state = future.result()
             if state.get("quit"):
                 self.quitting = True
+                self.operations.clear()
                 if self.tray:
                     self.tray.close()
                 self.pool.shutdown(wait=False)
@@ -284,9 +304,13 @@ class Application(Adw.Application):
             if self.tray:
                 self.tray.update(state)
         except Exception as exc:
+            if operation == "quit":
+                self.exit_pending = False
             self.status.set_label("操作失败")
             self.detail.set_label(str(exc))
             self.window.present()
+        finally:
+            self.dispatch_next()
         return False
 
 
