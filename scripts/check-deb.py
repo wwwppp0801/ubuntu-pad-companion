@@ -68,6 +68,11 @@ def main():
         or "Terminal=false\n" not in desktop
     ):
         raise SystemExit("deb 桌面入口必须启动固定的 GUI 模式")
+    if (
+        "Icon=/usr/share/icons/hicolor/scalable/apps/org.wwwppp0801.UbuntuPadCompanion.svg\n"
+        not in desktop
+    ):
+        raise SystemExit("deb 桌面入口必须引用包内 SVG 绝对路径，避免依赖主题缓存")
     print("deb 元数据、依赖和文件布局检查通过")
 
 

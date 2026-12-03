@@ -34,6 +34,8 @@ journalctl --user -u ubuntu-pad-companion.service -f
 
 ### 应用菜单与桌面启动器
 
+系统和源码用户安装的 desktop 均直接引用实际 SVG **绝对路径**，不依赖图标主题缓存是否刷新。用户路径中的空格按 Desktop Entry 字符串规范保存为 `\s`，Icon 不是 Exec 参数，不加 shell 引号。复制到桌面时请沿用下述已安装入口，不另写主题名；重装后如桌面仍是旧副本，重新复制并设置信任即可。
+
 deb 安装应用菜单入口和项目 SVG 图标，名称为「Ubuntu 手柄桌面伴侣」，`Terminal=false`、`Exec=... --gui`。旧 `--desktop-launch` 兼容跳转 GUI。界面显示运行/暂停、设备及故障状态，提供启动、停止、暂停/恢复、灵敏度滑杆和使用说明。多次点击只唤回同一窗口，不创建第二份映射。界面启动只查询状态，**不自动启动或恢复映射**。
 
 托盘通过 Gio 原生实现 StatusNotifierItem + dbusmenu，不需要 Ayatana 或 GTK3。GNOME 需要 AppIndicator 扩展提供 `org.kde.StatusNotifierWatcher`（开发机已实测可注册）。关闭窗口保留托盘；菜单可打开窗口、启动/停止、暂停/恢复、选择慢/标准/快灵敏度，**退出菜单会停止映射并退出界面**。没有 watcher 或 watcher 消失时显示窗口解释，关闭窗口执行停止退出，不会隐形常驻。托盘用 ARGB IconPixmap，不依赖未安装的图标主题路径。界面仅适用于本地桌面会话，不启用 root 或 linger。

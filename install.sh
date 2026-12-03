@@ -136,8 +136,8 @@ else
         chmod 755 "$launcher"
         # Desktop Entry 规范要求引号内的 $ / 反引号经两层反斜线转义，不让 shell 展开。
         # shellcheck disable=SC2016
-        /usr/bin/python3 -c 'import pathlib,sys; source=pathlib.Path(sys.argv[1]).read_text(); executable=sys.argv[2].replace("$", r"\\$").replace("`", r"\\`"); source=source.replace("Exec=/usr/bin/ubuntu-pad-companion --gui", "Exec=\""+executable+"\" --gui"); pathlib.Path(sys.argv[3]).write_text(source)' \
-            "$source_dir/packaging/org.wwwppp0801.UbuntuPadCompanion.desktop" "$launcher" "$desktop"
+        /usr/bin/python3 -c 'import pathlib,sys; source=pathlib.Path(sys.argv[1]).read_text(); executable=sys.argv[2].replace("$", r"\\$").replace("`", r"\\`"); source=source.replace("Exec=/usr/bin/ubuntu-pad-companion --gui", "Exec=\""+executable+"\" --gui"); icon=sys.argv[4].replace("\\", r"\\").replace(" ", r"\s").replace("\t", r"\t"); source=source.replace("Icon=/usr/share/icons/hicolor/scalable/apps/org.wwwppp0801.UbuntuPadCompanion.svg", "Icon="+icon); pathlib.Path(sys.argv[3]).write_text(source)' \
+            "$source_dir/packaging/org.wwwppp0801.UbuntuPadCompanion.desktop" "$launcher" "$desktop" "$icon"
         chmod 644 "$desktop"
         cat > "$service" <<EOF
 # ubuntu-pad-companion 管理
