@@ -2,7 +2,7 @@
 
 [![检查与构建](https://github.com/wwwppp0801/ubuntu-pad-companion/actions/workflows/ci.yml/badge.svg)](https://github.com/wwwppp0801/ubuntu-pad-companion/actions/workflows/ci.yml)
 
-用手柄操作 Ubuntu 桌面的开源小工具，灵感来自 Windows Controller Companion。**当前是 CLI + systemd 用户服务，不是 GUI 复刻版**。以普通用户读取 evdev 手柄，用 Linux uinput 输出虚拟鼠标和键盘，不依赖 X11 专属接口，适用于 GNOME Wayland 和 X11。
+用手柄操作 Ubuntu 桌面的开源小工具，灵感来自 Windows Controller Companion。**0.2.0 提供 GTK4/libadwaita 图形界面、托盘及独立 systemd 用户后台，打在同一个 deb 中**。以普通用户读取 evdev 手柄，用 Linux uinput 输出虚拟鼠标和键盘，不依赖 X11 专属接口，适用于 GNOME Wayland 和 X11。
 
 默认**暂停启动**，按 **Back + Start**（`BTN_SELECT + BTN_START`）恢复，再按暂停。没有自动游戏检测、屏幕键盘、应用专属配置、蓝牙配对工具或遥测；不会帮你启动或切换游戏。
 
@@ -26,7 +26,7 @@ systemctl --user enable --now ubuntu-pad-companion.service
 journalctl --user -u ubuntu-pad-companion.service -f
 ```
 
-`apt` 自动解决依赖：`python3 (>= 3.11)`、`python3-evdev (>= 1.6)`、`udev`、`systemd`。安装过程不联网执行 pip、不安装开发依赖、不修改用户 HOME、不自动启动服务，不自动重载所有输入设备。已有 Python 环境或源代码目录不受影响。维护脚本只检查是否存在冲突的源码系统配置。
+`apt` 自动解决依赖：`python3 (>= 3.11)`、`python3-evdev (>= 1.6)`、`python3-gi`、`gir1.2-gtk-4.0`、`gir1.2-adw-1`、`udev`、`systemd`。安装过程不联网执行 pip、不安装开发依赖、不修改用户 HOME、不自动启动服务，不自动重载所有输入设备。已有 Python 环境或源代码目录不受影响。维护脚本只检查是否存在冲突的源码系统配置。
 
 不要混用 deb 与源码安装。切换到 deb 前先停止并卸载源码用户/系统部分（见下文）；残留的 `~/.local/bin` 启动器及 `~/.config/systemd/user` 服务会优先于系统版本。deb 不会擅自扫描、删除其他用户 HOME。源码安装器会拒绝覆盖 deb 的系统规则，deb 会拒绝存在源码 `/etc` 规则的安装。
 
@@ -34,7 +34,13 @@ journalctl --user -u ubuntu-pad-companion.service -f
 
 ### 应用菜单与桌面启动器
 
-deb 安装应用菜单入口和项目 SVG 图标，名称为「Ubuntu 手柄桌面伴侣」。点击会打开终端，展示默认暂停、Back + Start 和 Ctrl+C 退出说明；没有后台服务时前台运行，结束或错误后等待 Enter，不会一闪而过。若用户服务已 active，仅显示状态及日志/停止命令，不启动第二个实例；关闭状态窗口不会停止后台。`active` 不代表已恢复，实际暂停状态以运行日志为准。也可手动执行 `ubuntu-pad-companion --desktop-launch`。
+deb 安装应用菜单入口和项目 SVG 图标，名称为「Ubuntu 手柄桌面伴侣」，`Terminal=false`、`Exec=... --gui`。旧 `--desktop-launch` 兼容跳转 GUI。界面显示运行/暂停、设备及故障状态，提供启动、停止、暂停/恢复、灵敏度滑杆和使用说明。多次点击只唤回同一窗口，不创建第二份映射。界面启动只查询状态，**不自动启动或恢复映射**。
+
+托盘通过 Gio 原生实现 StatusNotifierItem + dbusmenu，不需要 Ayatana 或 GTK3。GNOME 需要 AppIndicator 扩展提供 `org.kde.StatusNotifierWatcher`（开发机已实测可注册）。关闭窗口保留托盘；菜单可打开窗口、启动/停止、暂停/恢复、选择慢/标准/快灵敏度，**退出菜单会停止映射并退出界面**。没有 watcher 或 watcher 消失时显示窗口解释，关闭窗口执行停止退出，不会隐形常驻。托盘用 ARGB IconPixmap，不依赖未安装的图标主题路径。界面仅适用于本地桌面会话，不启用 root 或 linger。
+
+界面通过 `$XDG_RUNTIME_DIR/ubuntu-pad-companion.sock` 控制既有后台：0600 权限、独占运行目录、SO_PEERCRED 校验同 UID，仅接受 status/toggle/speed/stop 固定操作；启动/停止 systemd 使用固定参数，没有任意命令接口。socket 工作线程只排队，映射循环执行状态变更/释放操作。GUI 每秒同步状态，手柄 Back+Start 同步显示；无手柄仍可设置状态。旧 0.1 后台没有 IPC，升级后请重启服务。故障区域展示服务状态与 journalctl 指引，缺失 uinput 权限时不会要求以 root 运行。
+
+灵敏度动态生效并原子保存到 `~/.config/ubuntu-pad-companion/gui-settings.json`（遵循 XDG_CONFIG_HOME），优先于 TOML 的 pointer_speed；**不重写 TOML，保留所有自定义映射和注释**。删除此独立文件可恢复 TOML 灵敏度。按“应用并保存”提交滑杆值，其他按钮/轴映射仍在 TOML 配置。退出/暂停/停止/断连释放合成按键。
 
 源码 `bash install.sh --no-systemctl` 同样安装用户应用菜单和图标，不修改系统权限，也不启用服务；菜单入口使用实际安装路径，支持带空格的 HOME。之后可按需 `systemctl --user daemon-reload`、`systemctl --user enable --now ubuntu-pad-companion.service`。
 
@@ -113,7 +119,7 @@ uinput 不能按「仅当前应用 / 仅鼠标移动」在内核节点级别细�
 
 ```bash
 # 仅用户明确执行系统依赖安装；脚本不会自行 sudo/apt
-sudo apt install python3-evdev
+sudo apt install python3-evdev python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
 python3 -m pad_companion --list-devices
 python3 -m pad_companion --dry-run --duration 5
 
@@ -162,6 +168,7 @@ shellcheck install.sh scripts/build-deb.sh
 .venv/bin/python -m build
 bash scripts/build-deb.sh
 python3 scripts/check-deb.py dist/*.deb
+python3 scripts/gui-smoke.py       # 真实 GTK / session bus，仅查询，不启动映射
 ```
 
 CI 借鉴 clash-verge-rev 的检查组织方式，运行 push(main / v* 标签)、PR（文档路径过滤）及手动检查，最小 `contents: read`、矩阵 `fail-fast: false`。执行 lint/格式、Shell 检查、单测、隔离安装/卸载、CLI 冒烟、wheel/sdist 及 twine 检查；deb 在两个 Ubuntu runner 构建、检查 Depends/目录权限、可复现比较、真实 apt 安装/普通用户 dry-run/卸载。下载 Worker 也执行无网络单测和打包 dry-run。
@@ -181,12 +188,12 @@ https://pad.wangp.org/api/stable.json      → channels/stable.json
 https://pad.wangp.org/api/preview.json     → channels/preview.json
 https://pad.wangp.org/downloads/...        → 对应 R2 对象
 
-releases/0.1.0/{*.deb,*.whl,*.tar.gz,SHA256SUMS,manifest.json}
+releases/0.2.0/{*.deb,*.whl,*.tar.gz,SHA256SUMS,manifest.json}
 previews/<40位提交SHA>/{同上}
 ```
 
 - main 成功构建 → `previews/<sha>/` → 更新预览指针。
-- `v0.1.0` 标签必须与 `pad_companion.__version__` 相同且不带预发布后缀 → `releases/0.1.0/` → 更新稳定指针。
+- `v0.2.0` 标签必须与 `pad_companion.__version__` 相同且不带预发布后缀 → `releases/0.2.0/` → 更新稳定指针。
 - `v0.2.0-rc.1` 这样的预发布标签只更新预览频道，不污染稳定版。
 - 先写完包、SHA256SUMS、版本 manifest，最后单对象 PUT 原子更新频道指针；缓存策略为频道 `no-store`、不可变版本一年缓存。
 - 相同版本/提交禁止不同内容覆盖；同内容重试不改不可变 manifest。旧运行不能回退更新的频道，较低稳定版本也不会覆盖较高稳定版本。
@@ -228,7 +235,7 @@ npm run deploy                # 实际部署并绑定 pad.wangp.org；确认该�
 python3 -m unittest discover -s tests -v
 (cd web && npm ci && npm test && npm run check)
 # 预演，不访问 R2、不需要 token；dist 必须有三种最终包
-python3 scripts/publish.py --version 0.1.0 --sha <40位SHA> \
+python3 scripts/publish.py --version 0.2.0 --sha <40位SHA> \
   --ref refs/heads/main --run-number 1 --run-id 123 --dry-run
 ```
 
@@ -241,7 +248,7 @@ python3 scripts/publish.py --version 0.1.0 --sha <40位SHA> \
 ## 目录
 
 ```text
-pad_companion/   配置、纯逻辑引擎、Linux 设备适配、CLI
+pad_companion/   配置、引擎、设备适配、私有 IPC、GTK4 界面及 SNI 托盘
 tests/          unittest 单测和隔离安装测试
 packaging/      udev、模块、systemd 用户服务、deb 入口及冲突检查
 scripts/        deb 构建/校验与 R2 发布脚本

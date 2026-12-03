@@ -52,19 +52,26 @@ def parser():
     )
     result.add_argument("--verbose", action="store_true", help="启用调试日志")
     result.add_argument(
+        "--gui", action="store_true", help="打开图形界面及托盘（不自动启用映射）"
+    )
+    result.add_argument(
         "--desktop-launch",
         action="store_true",
-        help="桌面终端入口：显示后台状态或前台运行，结束后等待确认",
+        help="兼容旧桌面入口，打开图形界面及托盘",
     )
     return result
 
 
 def main(argv=None):
     args = parser().parse_args(argv)
-    if args.desktop_launch:
-        from .desktop import launch
+    if args.desktop_launch or args.gui:
+        try:
+            from .gui import launch
 
-        return launch(lambda: execute(args))
+            return launch()
+        except (ImportError, ValueError) as exc:
+            print(f"无法启动界面：{exc}；需要 python3-gi、GTK4 和 libadwaita。")
+            return 2
     return execute(args)
 
 
@@ -75,6 +82,7 @@ def execute(args):
     )
     lock_fd = None
     previous_signals = {}
+    control = None
     try:
         if args.duration is not None and (
             not math.isfinite(args.duration) or args.duration <= 0
@@ -95,6 +103,9 @@ def execute(args):
         cfg = load_config(
             args.config if args.config else (default if default.exists() else None)
         )
+        from .control import Control, read_speed
+
+        cfg.pointer_speed = read_speed(cfg.pointer_speed)
         validate_names(cfg)
         if os.geteuid() == 0:
             raise ConfigError(
@@ -123,13 +134,18 @@ def execute(args):
         stopped = threading.Event()
         for sig in (signal.SIGINT, signal.SIGTERM):
             previous_signals[sig] = signal.signal(sig, lambda *_: stopped.set())
-        return run(cfg, args.device, args.dry_run, stopped, args.duration)
-    except (ConfigError, OSError) as exc:
+        control = Control(cfg, stopped)
+        return run(
+            cfg, args.device, args.dry_run, stopped, args.duration, control=control
+        )
+    except (ConfigError, OSError, ValueError, KeyError) as exc:
         logging.error("%s", exc)
         return 2
     except KeyboardInterrupt:
         return 130
     finally:
+        if control:
+            control.close()
         for sig, handler in previous_signals.items():
             signal.signal(sig, handler)
         if lock_fd is not None:

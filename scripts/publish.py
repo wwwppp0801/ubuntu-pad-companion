@@ -73,6 +73,9 @@ def release_plan(directory, version, sha, ref, run_number, run_id):
         "dependencies": [
             "python3 (>= 3.11)",
             "python3-evdev (>= 1.6)",
+            "python3-gi",
+            "gir1.2-gtk-4.0",
+            "gir1.2-adw-1",
             "udev",
             "systemd",
         ],

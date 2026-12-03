@@ -37,7 +37,7 @@ Section: utils
 Priority: optional
 Architecture: all
 Maintainer: wwwppp0801 <wwwppp0801@users.noreply.github.com>
-Depends: python3 (>= 3.11), python3-evdev (>= 1.6), udev, systemd
+Depends: python3 (>= 3.11), python3-evdev (>= 1.6), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, udev, systemd
 Homepage: https://github.com/wwwppp0801/ubuntu-pad-companion
 Description: Gamepad mouse and keyboard companion for Ubuntu
  Maps evdev gamepad input to a virtual uinput mouse and keyboard on

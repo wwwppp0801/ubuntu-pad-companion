@@ -43,7 +43,7 @@ jobs:
           python -m pip install -r requirements-dev.txt
           python -m pip install -e .
           sudo apt-get update
-          sudo apt-get install -y python3-evdev shellcheck desktop-file-utils
+          sudo apt-get install -y python3-evdev python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb dbus-x11 shellcheck desktop-file-utils
       - name: 静态检查与无设备测试
         run: |
           ruff check .
@@ -51,6 +51,7 @@ jobs:
           bash -n install.sh scripts/build-deb.sh packaging/preinst
           shellcheck install.sh scripts/build-deb.sh packaging/preinst
           desktop-file-validate packaging/org.wwwppp0801.UbuntuPadCompanion.desktop
+          dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/gui-smoke.py
           python -m unittest discover -s tests -v
           python -m pad_companion --help
           python -m pad_companion --list-devices

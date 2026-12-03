@@ -119,7 +119,7 @@ if (( uninstall )); then
     printf '%s\n' '保留用户配置目录；运行中的手动实例请自行停止。'
 else
     if (( ! dry_run )); then
-        /usr/bin/python3 -c 'import evdev; import tomllib' || fail '请先安装 python3-evdev；Ubuntu 的系统 Python 必须 >= 3.11'
+        /usr/bin/python3 -c 'import evdev,tomllib,gi; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1"); from gi.repository import Gtk,Adw' || fail '请先安装 python3-evdev、python3-gi、gir1.2-gtk-4.0、gir1.2-adw-1'
     fi
     run install -d -m 755 -- "$data_dir" "$config_dir" "$bin_dir" "$service_dir" "$applications_dir" "$icons_dir"
     run cp -R -- "$source_dir/pad_companion" "$data_dir/"
@@ -136,7 +136,7 @@ else
         chmod 755 "$launcher"
         # Desktop Entry 规范要求引号内的 $ / 反引号经两层反斜线转义，不让 shell 展开。
         # shellcheck disable=SC2016
-        /usr/bin/python3 -c 'import pathlib,sys; source=pathlib.Path(sys.argv[1]).read_text(); executable=sys.argv[2].replace("$", r"\\$").replace("`", r"\\`"); source=source.replace("Exec=/usr/bin/ubuntu-pad-companion --desktop-launch", "Exec=\""+executable+"\" --desktop-launch"); pathlib.Path(sys.argv[3]).write_text(source)' \
+        /usr/bin/python3 -c 'import pathlib,sys; source=pathlib.Path(sys.argv[1]).read_text(); executable=sys.argv[2].replace("$", r"\\$").replace("`", r"\\`"); source=source.replace("Exec=/usr/bin/ubuntu-pad-companion --gui", "Exec=\""+executable+"\" --gui"); pathlib.Path(sys.argv[3]).write_text(source)' \
             "$source_dir/packaging/org.wwwppp0801.UbuntuPadCompanion.desktop" "$launcher" "$desktop"
         chmod 644 "$desktop"
         cat > "$service" <<EOF

@@ -47,7 +47,7 @@ class CliTests(unittest.TestCase):
             config.write_text("[general]\nstart_paused=true\n")
             args = ["--config", str(config), "--dry-run", "--duration", "0.01"]
 
-            def nested(*unused):
+            def nested(*unused, **kwargs):
                 with self.assertLogs(level="ERROR") as logs:
                     self.assertEqual(cli.main(args), 2)
                 self.assertIn("已有实例", logs.output[0])

@@ -50,9 +50,8 @@ class DesktopTests(unittest.TestCase):
                 self.assertEqual(desktop.launch(lambda: 0), 0)
 
     def test_cli_desktop_option_uses_same_execution_path(self):
-        with (
-            patch.object(cli, "execute", return_value=0) as execute,
-            patch.object(desktop, "launch", side_effect=lambda run: run()),
+        with patch.dict(
+            "sys.modules", {"pad_companion.gui": SimpleNamespace(launch=lambda: 0)}
         ):
-            self.assertEqual(cli.main(["--desktop-launch", "--dry-run"]), 0)
-        self.assertTrue(execute.call_args.args[0].dry_run)
+            self.assertEqual(cli.main(["--desktop-launch"]), 0)
+            self.assertEqual(cli.main(["--gui"]), 0)

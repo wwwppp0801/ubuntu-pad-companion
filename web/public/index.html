@@ -12,7 +12,7 @@
   <header><a class="brand" href="/">◉ Pad Companion</a><a href="https://github.com/wwwppp0801/ubuntu-pad-companion">源码 ↗</a></header>
   <main>
     <section class="hero"><span class="eyebrow">为 Ubuntu 桌面而生 · MIT 开源</span><h1>手柄不只用来玩游戏。</h1><p>左摇杆移动鼠标，右摇杆滚动页面。点击、拖动、切标签，一只手柄就够了。</p><div class="pills"><span>Wayland / X11</span><span>Ubuntu 24.04 / 26.04</span><span>普通用户运行</span></div></section>
-    <section class="notice"><strong>先暂停，再开玩。</strong> 默认暂停启动；Back + Start 恢复或暂停。不独占手柄，不自动检测游戏。当前提供 CLI 和用户后台服务，没有图形配置界面。</section>
+    <section class="notice"><strong>先暂停，再开玩。</strong> 默认暂停启动；Back + Start 恢复或暂停。不独占手柄，不自动检测游戏。0.2 起提供 GTK4 图形界面、托盘和用户后台服务，可暂停、启动/停止及调整灵敏度。</section>
     <div class="channels">
       <section class="card" id="stable" aria-live="polite"><div class="card-head"><h2>稳定版</h2><span class="tag">日常使用首选</span></div><p class="loading">正在获取经过检查的稳定版本…</p></section>
       <section class="card" id="preview" aria-live="polite"><div class="card-head"><h2>预览版</h2><span class="tag preview">最新 main / 测试标签</span></div><p class="loading">正在获取预览版本…</p></section>
@@ -22,7 +22,8 @@
 ubuntu-pad-companion --list-devices
 ubuntu-pad-companion --dry-run --duration 5
 systemctl --user daemon-reload
-systemctl --user enable --now ubuntu-pad-companion.service</code></pre><p class="muted">依赖：Python ≥ 3.11、python3-evdev ≥ 1.6、udev、systemd。deb 为架构无关 Python 包，不支持默认 Python 3.10 的 Ubuntu 22.04。</p></section>
+systemctl --user enable --now ubuntu-pad-companion.service
+ubuntu-pad-companion --gui</code></pre><p class="muted">依赖：Python ≥ 3.11、python3-evdev ≥ 1.6、python3-gi、GTK4、libadwaita、udev、systemd。GNOME 托盘需要 AppIndicator 扩展；缺失时保留可见窗口。deb 为架构无关 Python 包，不支持默认 Python 3.10 的 Ubuntu 22.04。</p></section>
     <section class="card"><h2>校验与权限</h2><p>下载 SHA256SUMS 后，将它与安装包放在同一目录，执行 <code>sha256sum --ignore-missing -c SHA256SUMS</code>。校验值验证下载完整性，不是独立的签名证明。</p><p><strong>uinput 权限允许模拟任意键盘和鼠标输入。</strong> 本项目仅授权活动本地会话访问独立手柄节点及 uinput，不加入 input 组、不读取真实键盘、不让整个应用以 root 运行。不要给不可信程序或用户授权。</p><p><a href="https://github.com/wwwppp0801/ubuntu-pad-companion#readme">查看配置、完整权限说明、源码安装与卸载文档 ↗</a></p></section>
   </main>
   <footer>wwwppp0801 · MIT License · 分发包保存在 Cloudflare R2，不使用 GitHub Release 空间。<br>频道只在全部检查和安装验证通过后更新；没有版本时不会提供假下载。</footer>

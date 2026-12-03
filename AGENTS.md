@@ -1,7 +1,8 @@
 # 开发约定
 
 - 文档、注释和交流使用简体中文，标识符使用英文；版权归 wwwppp0801，MIT 许可。
-- Python >= 3.11；运行时只依赖 python-evdev。`engine.py` 和 `config.py` 保持不依赖 evdev，便于无设备单测。
+- Python >= 3.11；核心依赖 python-evdev，GUI 使用发行版 python3-gi + GTK4/libadwaita；Gio 实现 SNI/dbusmenu，不混用 GTK3/Ayatana。`engine.py` 和 `config.py` 保持不依赖 evdev，便于无设备单测。
+- 后台 IPC 使用用户独占运行目录的 0600 Unix socket，SO_PEERCRED 校验 UID；固定操作必须在映射循环执行，不在 socket 线程触碰引擎。图形界面不自动启动/恢复映射。测试 `python3 scripts/gui-smoke.py` 只注册托盘/显示窗口并查询状态，不启动服务。
 - 不以 root 运行应用，不读取键盘设备，不默认独占手柄；修改清理路径时覆盖暂停、断连、退出及 SYN_DROPPED。
 - 运行 `python3 -m unittest discover -s tests -v`、`ruff check .`、`ruff format --check .`、`bash -n install.sh scripts/build-deb.sh packaging/preinst` 和 `shellcheck install.sh scripts/build-deb.sh packaging/preinst`。
 - 用 `python3 -m pad_companion --dry-run --duration 3` 做只读硬件诊断；实际注入测试必须先取得桌面用户明确同意。

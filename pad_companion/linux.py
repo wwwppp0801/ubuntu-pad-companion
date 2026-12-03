@@ -266,7 +266,7 @@ def sync_state(device, engine, cfg):
     engine.values.update(hat_values)
 
 
-def run(cfg, explicit, dry_run, stopped, duration=None):
+def run(cfg, explicit, dry_run, stopped, duration=None, control=None):
     outputs = validate_names(cfg)
     sink = Sink(outputs, dry_run)
     device = None
@@ -283,6 +283,10 @@ def run(cfg, explicit, dry_run, stopped, duration=None):
             "；dry-run 不创建或写入 uinput" if dry_run else "",
         )
         while not stopped.is_set() and time.monotonic() < deadline:
+            if control:
+                control.poll(engine, device)
+                if stopped.is_set():
+                    break
             if device is None:
                 device = discover(explicit)
                 if device is None:
@@ -291,7 +295,12 @@ def run(cfg, explicit, dry_run, stopped, duration=None):
                             "未找到可读手柄，等待热插拔；检查 --list-devices 或 udev 权限"
                         )
                         warned = True
-                    stopped.wait(min(1.0, max(0.0, deadline - time.monotonic())))
+                    stopped.wait(
+                        min(
+                            0.1 if control else 1.0,
+                            max(0.0, deadline - time.monotonic()),
+                        )
+                    )
                     continue
                 try:
                     engine = attach(device, cfg, sink)

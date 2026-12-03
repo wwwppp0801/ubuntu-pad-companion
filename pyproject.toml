@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ubuntu-pad-companion"
-version = "0.1.0"
+version = "0.2.0"
 description = "面向 Ubuntu Wayland/X11 的手柄鼠标与键盘伴侣"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -23,3 +23,8 @@ ubuntu-pad-companion = "pad_companion.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["pad_companion*"]
+
+[tool.ruff.lint.per-file-ignores]
+"pad_companion/gui.py" = ["E402"]
+"pad_companion/tray.py" = ["E402"]
+"scripts/gui-smoke.py" = ["E402"]

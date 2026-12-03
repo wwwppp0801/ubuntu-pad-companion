@@ -19,6 +19,9 @@ def main():
         "python3-evdev (>= 1.6)",
         "udev",
         "systemd",
+        "python3-gi",
+        "gir1.2-gtk-4.0",
+        "gir1.2-adw-1",
     ):
         if expected not in fields:
             raise SystemExit(f"缺失元数据：{expected}")
@@ -48,6 +51,9 @@ def main():
         "usr/share/applications/org.wwwppp0801.UbuntuPadCompanion.desktop",
         "usr/share/icons/hicolor/scalable/apps/org.wwwppp0801.UbuntuPadCompanion.svg",
         "usr/lib/ubuntu-pad-companion/pad_companion/desktop.py",
+        "usr/lib/ubuntu-pad-companion/pad_companion/gui.py",
+        "usr/lib/ubuntu-pad-companion/pad_companion/tray.py",
+        "usr/lib/ubuntu-pad-companion/pad_companion/control.py",
     ):
         if name not in entries:
             raise SystemExit(f"deb 缺少文件：{name}")
@@ -58,10 +64,10 @@ def main():
     if entries["usr/bin/ubuntu-pad-companion"].mode & 0o111 != 0o111:
         raise SystemExit("deb 入口缺少执行权限")
     if (
-        "Exec=/usr/bin/ubuntu-pad-companion --desktop-launch\n" not in desktop
-        or "Terminal=true\n" not in desktop
+        "Exec=/usr/bin/ubuntu-pad-companion --gui\n" not in desktop
+        or "Terminal=false\n" not in desktop
     ):
-        raise SystemExit("deb 桌面入口必须通过终端启动固定的桌面模式")
+        raise SystemExit("deb 桌面入口必须启动固定的 GUI 模式")
     print("deb 元数据、依赖和文件布局检查通过")
 
 

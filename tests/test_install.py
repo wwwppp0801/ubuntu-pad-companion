@@ -79,8 +79,8 @@ class InstallTests(unittest.TestCase):
         )
         self.assertTrue(icon.is_file())
         text = desktop.read_text()
-        self.assertIn(f'Exec="{launcher}" --desktop-launch', text)
-        self.assertIn("Terminal=true", text)
+        self.assertIn(f'Exec="{launcher}" --gui', text)
+        self.assertIn("Terminal=false", text)
         self.assertNotIn("Exec=/usr/bin/", text)
         result = subprocess.run(
             [str(launcher), "--help"],
